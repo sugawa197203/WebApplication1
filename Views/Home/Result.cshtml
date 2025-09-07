@@ -1,0 +1,43 @@
+@model WebApplication1.Models.PersonFormModel
+@{
+    ViewData["Title"] = "結果";
+}
+<h1>送信結果</h1>
+<ul class="list-group">
+    <li class="list-group-item"><strong>名前:</strong> @Model.Name</li>
+    <li class="list-group-item"><strong>年齢:</strong> @Model.Age</li>
+    <li class="list-group-item"><strong>性別:</strong> @Model.Gender</li>
+    @if (!string.IsNullOrEmpty(Model.IconDataUrl))
+    {
+        <li class="list-group-item">
+            <strong>アイコン:</strong><br />
+            <a href="@Model.IconDataUrl" download="icon.png" title="クリックでダウンロード">
+                <img src="@Model.IconDataUrl" alt="icon" style="max-width:150px;max-height:150px;border:1px solid #ccc;padding:4px;" />
+            </a>
+        </li>
+    }
+    @if (Model.Hobby is not null && (!string.IsNullOrWhiteSpace(Model.Hobby.Name) || (Model.Hobby.ImageDataUrls?.Count ?? 0) > 0))
+    {
+        <li class="list-group-item">
+            <strong>趣味:</strong>
+            <div class="mt-2">
+                <div class="mb-2"><strong>@(string.IsNullOrWhiteSpace(Model.Hobby.Name) ? "(名称なし)" : Model.Hobby.Name)</strong></div>
+                @if (Model.Hobby.ImageDataUrls?.Count > 0)
+                {
+                    <div class="row g-2">
+                        @for (int i = 0; i < Model.Hobby.ImageDataUrls.Count; i++)
+                        {
+                            var dataUrl = Model.Hobby.ImageDataUrls[i];
+                            <div class="col-6 col-md-4 col-lg-3">
+                                <a href="@dataUrl" download="@($"hobby-{i}.png")" title="クリックでダウンロード" class="d-block border rounded p-2 text-center">
+                                    <img src="@dataUrl" alt="hobby image @i" style="max-width:100%;max-height:120px;" />
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </li>
+    }
+</ul>
+<a asp-action="Index" class="btn btn-secondary mt-3">戻る</a>

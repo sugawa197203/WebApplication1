@@ -1,0 +1,178 @@
+﻿@model WebApplication1.Models.PersonFormModel
+@{
+    ViewData["Title"] = "Home Page";
+}
+
+<h1 class="mb-4">フォーム</h1>
+<form id="main-form" asp-action="Index" method="post" enctype="multipart/form-data">
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Age" class="form-label"></label>
+        <input asp-for="Age" class="form-control" />
+        <span asp-validation-for="Age" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Gender" class="form-label"></label>
+        <select asp-for="Gender" class="form-select" asp-items="Html.GetEnumSelectList<WebApplication1.Models.GenderOption>()"></select>
+        <span asp-validation-for="Gender" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Icon" class="form-label"></label><br />
+        <input asp-for="Icon" id="Icon" type="file" class="d-none" accept=".png,.jpg,.jpeg,image/png,image/jpeg" />
+        <label for="Icon" class="btn btn-outline-secondary btn-sm">アイコン画像を選択</label>
+        <span id="icon-file-name" class="ms-2 small text-muted"></span>
+        <div class="form-text">PNG / JPEG。</div>
+        <span asp-validation-for="Icon" class="text-danger"></span>
+        <div class="mt-2" id="icon-preview-wrapper" style="display:none;">
+            <strong>プレビュー:</strong><br />
+            <img id="icon-preview" style="max-width:150px;max-height:150px;border:1px solid #ccc;padding:4px;" />
+        </div>
+    </div>
+    <fieldset class="mb-3">
+        <legend class="fs-6 mb-2">@Html.DisplayNameFor(m => m.Hobby)</legend>
+        <div class="mb-2 input-group">
+            <span class="input-group-text">名前</span>
+            <input name="Hobby.Name" value="@Model.Hobby?.Name" class="form-control" placeholder="趣味名" />
+        </div>
+        <div class="mb-2">
+            <label class="form-label mb-1">趣味画像 (既存 + 新規, 最大5枚)</label><br />
+            <input id="hobby-images-input" type="file" multiple accept=".png,.jpg,.jpeg,image/png,image/jpeg" class="d-none" />
+            <label for="hobby-images-input" class="btn btn-outline-secondary btn-sm">画像を追加</label>
+            <span id="hobby-images-file-names" class="ms-2 small text-muted"></span>
+            <div class="form-text">既存画像と新規画像を統合表示。×で削除。新規は ID=0 として送信されサーバで採番。</div>
+            <div id="hobby-images-list" class="row g-2 mt-2">
+                @if (Model.Hobby?.ImageDataUrls != null && Model.Hobby.ImageDataUrls.Count > 0)
+                {
+                    for (int i = 0; i < Model.Hobby.ImageDataUrls.Count; i++)
+                    {
+                        var url = Model.Hobby.ImageDataUrls[i];
+                        var id = (Model.Hobby.ImageIds != null && Model.Hobby.ImageIds.Count > i) ? Model.Hobby.ImageIds[i] : 0;
+                        <div class="col-6 col-md-4 col-lg-3 hobby-card existing" data-id="@id">
+                            <div class="position-relative border rounded p-2 text-center">
+                                <button type="button" class="btn-close position-absolute top-0 end-0 btn-remove" style="font-size:0.7rem"></button>
+                                <a href="@url" download="@($"{id}.jpeg")" class="d-block mb-1">
+                                    <img src="@url" alt="hobby @id" style="max-width:100%;max-height:120px;" />
+                                </a>
+                                <div class="small text-truncate">ID:@id</div>
+                                <input type="hidden" name="Hobby.ImageIds" value="@id" />
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </fieldset>
+    <button type="submit" class="btn btn-primary">送信</button>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Icon preview
+        (function(){
+            const fileInput = document.getElementById('Icon');
+            const previewImg = document.getElementById('icon-preview');
+            const wrapper = document.getElementById('icon-preview-wrapper');
+            const fileNameSpan = document.getElementById('icon-file-name');
+            if (fileInput) {
+                fileInput.addEventListener('change', () => {
+                    const file = fileInput.files[0];
+                    if (!file) { wrapper.style.display = 'none'; fileNameSpan.textContent=''; return; }
+                    fileNameSpan.textContent = file.name;
+                    if (!['image/png', 'image/jpeg'].includes(file.type)) { wrapper.style.display = 'none'; return; }
+                    const reader = new FileReader();
+                    reader.onload = e => { previewImg.src = e.target.result; wrapper.style.display = 'block'; };
+                    reader.readAsDataURL(file);
+                });
+            }
+        })();
+
+        // Unified hobby images (existing + new)
+        (function(){
+            const input = document.getElementById('hobby-images-input');
+            const list = document.getElementById('hobby-images-list');
+            const namesSpan = document.getElementById('hobby-images-file-names');
+            const maxImages = 5;
+            let newFiles = []; // Files for new (id=0)
+
+            function updateNames(){
+                const existingNames = Array.from(list.querySelectorAll('.hobby-card.existing')).map(c => 'ID:' + c.dataset.id);
+                const newNames = newFiles.map(f=>f.name);
+                const combined = [...existingNames, ...newNames];
+                namesSpan.textContent = combined.length ? combined.join(', ') : '';
+            }
+            function rebuildPostingInput(){
+                let postingInput = document.getElementById('posting-new-hobby-files');
+                if (!postingInput){
+                    postingInput = document.createElement('input');
+                    postingInput.type='file'; postingInput.id='posting-new-hobby-files'; postingInput.name='Hobby.Images'; postingInput.multiple=true; postingInput.className='d-none';
+                    document.getElementById('main-form').appendChild(postingInput);
+                }
+                const dt = new DataTransfer();
+                newFiles.forEach(f=> dt.items.add(f));
+                postingInput.files = dt.files;
+            }
+            function addNewFileCard(file){
+                const col = document.createElement('div');
+                col.className='col-6 col-md-4 col-lg-3 hobby-card new';
+                col.dataset.id='0';
+                const card = document.createElement('div');
+                card.className='position-relative border rounded p-2 text-center';
+
+                const btn=document.createElement('button'); btn.type='button'; btn.className='btn-close position-absolute top-0 end-0 btn-remove'; btn.style.fontSize='0.7rem';
+                btn.addEventListener('click', ()=> { removeCard(col, file); });
+
+                const img=document.createElement('img'); img.style.maxWidth='100%'; img.style.maxHeight='120px'; img.style.cursor='pointer'; img.className='mb-1';
+                img.addEventListener('click', ()=> { const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); });
+
+                const nameDiv=document.createElement('div'); nameDiv.className='small text-truncate'; nameDiv.title=file.name; nameDiv.textContent=file.name;
+
+                const idHidden=document.createElement('input'); idHidden.type='hidden'; idHidden.name='Hobby.ImageIds'; idHidden.value='0';
+
+                const reader=new FileReader(); reader.onload=e=>{ img.src=e.target.result; }; reader.readAsDataURL(file);
+
+                card.appendChild(btn); card.appendChild(img); card.appendChild(nameDiv); card.appendChild(idHidden);
+                col.appendChild(card); list.appendChild(col);
+            }
+            function removeCard(col, file){
+                if (col.classList.contains('new')){
+                    const idx = newFiles.indexOf(file);
+                    if (idx >= 0) newFiles.splice(idx,1);
+                }
+                col.remove();
+                rebuildPostingInput();
+                updateNames();
+            }
+            list.addEventListener('click', e => {
+                if (e.target.classList.contains('btn-remove')){
+                    const card = e.target.closest('.hobby-card');
+                    if (card.classList.contains('existing')){
+                        card.remove();
+                        updateNames();
+                    }
+                }
+            });
+            input.addEventListener('change', () => {
+                const added = Array.from(input.files);
+                if (added.length === 0) return;
+                const currentCount = list.querySelectorAll('.hobby-card').length;
+                let available = maxImages - currentCount;
+                if (available <= 0){ alert('既に最大枚数です。'); input.value=''; return; }
+                for (const f of added){
+                    if (!['image/png','image/jpeg'].includes(f.type)) continue;
+                    if (available <= 0){ alert('上限(5枚)のため追加を一部無視しました。'); break; }
+                    newFiles.push(f);
+                    addNewFileCard(f);
+                    available--;
+                }
+                rebuildPostingInput();
+                updateNames();
+                input.value='';
+            });
+            updateNames();
+        })();
+    </script>
+}
